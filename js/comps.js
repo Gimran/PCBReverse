@@ -42,8 +42,47 @@ function drawPivot(P){
 function frame(q,dash){ const pts=q.map(p=>p.x+','+p.y).join(' ');
   marks.appendChild(svg('polygon',{points:pts,fill:'none',stroke:'#000',opacity:.5,'stroke-width':3}));
   marks.appendChild(svg('polygon',{points:pts,fill:'none',stroke:'#fff','stroke-width':1,'stroke-dasharray':dash||'6 4'})); }
+/* Screen guides stay straight and fixed while the image is warped. */
+const perspectiveGuides=[
+  {axis:'x',at:.25,end:0},{axis:'x',at:.75,end:1},
+  {axis:'y',at:.25,end:0},{axis:'y',at:.75,end:1}
+];
+function guideGeometry(g){
+  const w=vp.clientWidth, h=vp.clientHeight;
+  const vertical=g.axis==='x', length=vertical?w:h;
+  const pos=8+g.at*Math.max(0,length-16);
+  return vertical
+    ?{x1:pos,y1:0,x2:pos,y2:h,x:pos,y:g.end?h-8:8}
+    :{x1:0,y1:pos,x2:w,y2:pos,x:g.end?w-8:8,y:pos};
+}
+function hitPerspectiveGuide(e){
+  if(xfMode!=='persp'||!sel_()) return null;
+  const m=evXY(e);
+  return perspectiveGuides.find(g=>{const p=guideGeometry(g);return Math.hypot(m.x-p.x,m.y-p.y)<=9;})||null;
+}
+function drawPerspectiveGrid(l){
+  const {x0,y0,x1,y1}=cropRect(l);
+  const segment=(a,b)=>{
+    const p=screenOf(worldOf(l,a)), q=screenOf(worldOf(l,b));
+    marks.appendChild(svg('line',{x1:p.x,y1:p.y,x2:q.x,y2:q.y,stroke:'#000','stroke-width':2,opacity:.35}));
+    marks.appendChild(svg('line',{x1:p.x,y1:p.y,x2:q.x,y2:q.y,stroke:'#fff','stroke-width':1,opacity:.55,'data-perspective-grid':''}));
+  };
+  for(let i=1;i<8;i++){
+    const x=x0+(x1-x0)*i/8, y=y0+(y1-y0)*i/8;
+    segment({x,y:y0},{x,y:y1}); segment({x:x0,y},{x:x1,y});
+  }
+}
+function drawPerspectiveGuides(){
+  for(const g of perspectiveGuides){
+    const {x,y,...line}=guideGeometry(g);
+    marks.appendChild(svg('line',{...line,stroke:'#000','stroke-width':3,opacity:.55}));
+    marks.appendChild(svg('line',{...line,stroke:'#63e6ff','stroke-width':1.4,'stroke-dasharray':'7 4','data-perspective-guide':''}));
+    marks.appendChild(svg('rect',{x:x-5,y:y-5,width:10,height:10,rx:2,fill:'#63e6ff',stroke:'#000'}));
+  }
+}
 function drawLayerBox(){
   const l=sel_(); if(!l) return;
+  if(xfMode==='persp'){drawPerspectiveGrid(l);drawPerspectiveGuides();}
   const b=layerBox(l); frame(b.q);
   if(xfMode==='scale'){
     b.q.forEach(p=>marks.appendChild(svg('rect',{x:p.x-5,y:p.y-5,width:10,height:10,fill:'#fff',stroke:'#000','stroke-width':1})));

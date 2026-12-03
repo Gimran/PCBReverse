@@ -61,8 +61,8 @@ function sync(){
   else if(picking){cue.hidden=false;cue.textContent=L(`точка ${np+1}: клик по «${nextName}»`,`point ${np+1}: click “${nextName}”`);}
   else if(netting&&an){cue.hidden=false;cue.textContent=an.name+L(': клик — точка · Alt+клик — переходное · Ctrl+клик — новый NET (via)',': click — point · Alt+click — via · Ctrl+click — new NET (via)');}
   else if(clickMode==='move'){cue.hidden=false;cue.textContent=xfMode==='persp'
-    ?L('перспектива: тяните углы независимо · внутри — сдвиг · клик — масштаб → вращение → перспектива',
-       'perspective: drag corners independently · inside — move · click — scale → rotate → perspective')
+    ?L('перспектива: тяните жёлтые углы · голубые ручки по краям окна — направляющие · клик — масштаб',
+       'perspective: drag yellow corners · cyan handles at viewport edges — guides · click — scale')
     :L(`деформация: ${xfMode==='scale'?'масштаб (углы — пропорц., стороны — по оси)':'вращение'} · клик — масштаб → вращение → перспектива · ⊕ — центр · Shift — шаг 15°`,
        `transform: ${xfMode==='scale'?'scale (corners — proportional, sides — one axis)':'rotate'} · click — scale → rotate → perspective · ⊕ — pivot · Shift — 15° steps`);}
   else if(clickMode==='pedit'&&peComp()){cue.hidden=false;cue.textContent=L(`расположение ${peComp().des}: ${peMode==='scale'?'масштаб (углы — пропорц., стороны — по оси)':'вращение'} · клик в рамке — сменить · внутри — сдвиг · ⊕ — центр (двойной клик — в центр) · Shift — шаг 15° · Esc / клик мимо — выход`,

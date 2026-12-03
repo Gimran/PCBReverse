@@ -33,6 +33,11 @@ vp.addEventListener('pointerdown',e=>{
       vp.setPointerCapture(e.pointerId); return; }
     drag={t:'click',x:e.clientX,y:e.clientY,moved:false}; vp.setPointerCapture(e.pointerId); return; }
   if(clickMode==='move'){
+    const guide=hitPerspectiveGuide(e);
+    if(guide){
+      drag={t:'lguide',guide,at:guide.at,x:e.clientX,y:e.clientY,moved:false};
+      vp.setPointerCapture(e.pointerId); return;
+    }
     const hb=hitLayerBox(e);
     if(hb&&hb.startsWith('corner')){ drag={t:'lpersp',i:+hb.slice(6),x:e.clientX,y:e.clientY,moved:false,
       q:layerCorners(s).map(p=>worldOf(s,p))}; vp.setPointerCapture(e.pointerId); return; }
@@ -90,11 +95,11 @@ vp.addEventListener('dblclick',e=>{
 });
 vp.addEventListener('pointermove',e=>{
   if(!drag){
-    if(clickMode==='move'){ const h=hitLayerBox(e);
+    if(clickMode==='move'){ const guide=hitPerspectiveGuide(e), h=hitLayerBox(e);
       let c=h==='piv'?'move':h==='scale'?'nwse-resize':h==='rot'?'alias':h&&h.startsWith('corner')?'crosshair':'';
       if(h==='sx'||h==='sy'){ const q=layerBox(sel_()).q, v=h==='sx'?{x:q[1].x-q[0].x,y:q[1].y-q[0].y}:{x:q[3].x-q[0].x,y:q[3].y-q[0].y};
         c=Math.abs(v.x)>=Math.abs(v.y)?'ew-resize':'ns-resize'; }
-      vp.style.cursor=c; }
+      vp.style.cursor=guide?(guide.axis==='x'?'ew-resize':'ns-resize'):c; }
     if(clickMode==='comp'&&placing&&frameKind()){ mouseAt={clientX:e.clientX,clientY:e.clientY}; drawMarks(); }
     if(clickMode==='pedit'){ const h=hitPartBox(e), c=peComp(); let cur='';
       if(h==='piv'||h==='in') cur='move'; else if(h==='scale') cur='nwse-resize'; else if(h==='rot') cur='alias';
@@ -110,6 +115,15 @@ vp.addEventListener('pointermove',e=>{
   if(Math.hypot(dx,dy)>3)drag.moved=true;
   if(drag.t==='pan'){view.x=drag.ox+dx; view.y=drag.oy+dy; applyView(); return;}
   if(PDRAG.has(drag.t)){ if(drag.moved) partDragMove(drag,e); return; }
+  if(drag.t==='lguide'){
+    const horizontal=drag.guide.axis==='x';
+    const span=(horizontal?vp.clientWidth:vp.clientHeight)-16;
+    if(span>0){
+      drag.guide.at=Math.min(1,Math.max(0,drag.at+(horizontal?dx:dy)/span));
+      drawMarks();
+    }
+    return;
+  }
   if(drag.t==='lpersp'){ const s=sel_(); if(!s||!drag.moved)return;
     const q=drag.q.map(p=>({...p})), d=screenDelta(dx,dy);
     q[drag.i].x+=d.x; q[drag.i].y+=d.y;
