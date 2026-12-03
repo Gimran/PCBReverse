@@ -258,7 +258,7 @@ vp.addEventListener('pointerup',e=>{
     if(!hit&&selComp){ selComp=null; renderComps(); drawMarks(); syncComps(); sync(); }   /* empty spot: deselect the part too */
   }
   if(clickMode==='align'&&s){
-    const r=byId(refId); if(!r)return;
+    const r=byId(refId); if(!r||r===s||!alignmentLayer()?.ok)return;
     if(s.pairs.length>=8&&!pending)return;
     if(!pending) pending=imgOf(s,m);          /* 1st click: active layer, 2nd: the same point on the reference */
     else { s.pairs.push({rl:refId, r:imgOf(r,m), m:pending}); pending=null;
@@ -350,7 +350,7 @@ function flipBoard(){
   else xraySideOp();
   const vis=layers.filter(onSide);
   if(vis.length && !vis.some(l=>l.on)) { /* nothing visible on this side — leave as is */ }
-  if(!byId(sel)||effOpacity(byId(sel))===0){ const c=vis.find(l=>l.on); if(c)sel=c.id; }
+  if(clickMode!=='align'&&(!byId(sel)||effOpacity(byId(sel))===0)){ const c=vis.find(l=>l.on); if(c)sel=c.id; }
   if(refId===sel){ const o=layers.find(l=>l.id!==sel); if(o)refId=o.id; }
   applyZ(); applyView(); applyAll(); renderCards(); renderComps(); renderVideo(); sync(); save();
 }
@@ -359,7 +359,7 @@ $('xrayBtn').onclick=()=>{
   xray=!xray; xraySideOp();
   if(xray){ showSide.top=showSide.bot=true; }
   else { showSide.top=boardSide==='top'; showSide.bot=boardSide==='bot';
-    if(!byId(sel)||effOpacity(byId(sel))===0){ const c=layers.find(l=>l.on&&onSide(l)); if(c)sel=c.id; } }
+    if(clickMode!=='align'&&(!byId(sel)||effOpacity(byId(sel))===0)){ const c=layers.find(l=>l.on&&onSide(l)); if(c)sel=c.id; } }
   applyAll(); renderCards(); renderComps(); drawMarks(); sync(); save();
 };
 $('xrayOp').oninput=()=>{ const v=parseFloat($('xrayOp').value); if(!Number.isFinite(v)) return;
@@ -379,9 +379,14 @@ $('invBtn').onclick=()=>{inverted=!inverted;applyAll();sync()};
 $('grayBtn').onclick=()=>{grayView=!grayView;drawMarks();sync();save()};
 
 $('pickBtn').onclick=()=>{clickMode=clickMode==='align'?'none':'align';
-  if(clickMode!=='align')pending=null;
-  else{ const s=sel_(), r=byId(refId); if(s)s.on=true; if(r)r.on=true;
-        if(viewMode==='swipe'){viewMode='all';} renderCards(); applyAll(); }
+  pending=null;
+  if(clickMode==='align'){
+    const reference=byId(refId);
+    if(!reference?.ok||reference.id===sel){
+      const other=layers.find(l=>l.id!==sel&&l.ok&&l.kind!=='video');
+      if(other)refId=other.id;
+    }
+  }
   sync();drawMarks()};
 $('blinkBtn').onclick=()=>{blinkOn=!blinkOn;sync();save()};
 $('applyWarp').onclick=()=>recompute(true);

@@ -76,7 +76,7 @@ const I18N={
   'прозрачность стороны в просмотре при XRAY, %; другая сторона — 100%':'opacity of the side in view under XRAY, %; the other side — 100%',
   'рентген: показывать слои и компоненты обеих сторон, независимо от переворота платы (поверх любого режима)':
     'X-ray: show layers and components of both sides regardless of board flip (on top of any mode)',
-  'Опора':'Ref','настройки активного слоя':'active layer settings','отразить по горизонтали':'mirror horizontally','отразить по вертикали':'mirror vertically',
+  'Слой для сравнения':'Match to','настройки активного слоя':'active layer settings','отразить по горизонтали':'mirror horizontally','отразить по вертикали':'mirror vertically',
   'цвет слоя (метка) и тонировки':'layer color (tag) and tint','режим тонировки':'tint mode','повернуть −90°':'rotate −90°','повернуть +90°':'rotate +90°',
   'Редактирование NET (N)':'Edit NETs (N)','новый NET':'new NET','удалить выбранную точку':'delete the selected point','− точка':'− point',
   'удалить все точки активного NET':'delete all points of the active NET','очистить':'clear','подписи точек':'point labels',

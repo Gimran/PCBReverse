@@ -31,12 +31,13 @@ function sync(){
   $('pickBtn').textContent=picking?L('Завершить ввод','Finish input'):L('Задать точки','Set points');
   $('blinkBtn').classList.toggle('on',blinkOn);
   $('warpModel').value=warpModel;
-  const nextL=pending?r:s, nextName=nextL?nextL.name:'—', nextHidden=picking&&nextL&&!layerShown(nextL);
+  const nextL=alignmentLayer(), nextName=nextL?nextL.name:'—';
+  const missingLayer=!r||r===s ? L('Нужны два слоя с изображениями.','Load two image layers to align them.')
+    : !nextL?.ok ? L(`Загрузите изображение для слоя «${nextName}».`,`Load an image for layer “${nextName}”.`) : '';
   $('warpStatus').innerHTML=L(`Пар: <b>${np}</b>${np>=8?' (максимум)':''} · от 2 до 8.<br>`,`Pairs: <b>${np}</b>${np>=8?' (maximum)':''} · 2 to 8.<br>`)+
-    (picking?L(`Клик по слою <b>${nextName}</b> — ${pending?'та же точка на опоре':'точка на активном слое'}${blinkOn?' (мигает)':''}.`,
-               `Click layer <b>${nextName}</b> — ${pending?'the same point on the reference':'a point on the active layer'}${blinkOn?' (blinking)':''}.`)+
-       (nextHidden?'<br><span class="bad">'+L(`«${nextName}» сейчас не виден — включите XRAY или выберите видимую опору.`,
-                                              `“${nextName}” is not visible now — turn on XRAY or pick a visible reference.`)+'</span>':'')
+    (picking?(missingLayer?`<span class="bad">${missingLayer}</span>`
+      :L(`На <b>${nextName}</b> ${pending?'укажите ту же точку':'выберите первую точку пары'}.`,
+         `On <b>${nextName}</b>, ${pending?'click the matching point':'click the first point of the pair'}.`))
             :L(`Опора <b>${r?r.name:'—'}</b> → подгоняется <b>${s?s.name:'—'}</b>.`,`Reference <b>${r?r.name:'—'}</b> → fitting <b>${s?s.name:'—'}</b>.`))+
     (warpInfo&&warped?`<br><span class="good">${warpInfo}</span>`:'');
 
@@ -58,7 +59,9 @@ function sync(){
   const mf=mergeFrom&&nets.find(n=>n.id===mergeFrom);
   if(mf){cue.hidden=false;cue.textContent=L(`«${mf.name}» → клик по точке другого NET (или по NET в списке) — объединить в него · Esc / клик мимо — отмена`,
     `“${mf.name}” → click a point of another NET (or a NET in the list) — merge into it · Esc / click empty — cancel`);}
-  else if(picking){cue.hidden=false;cue.textContent=L(`точка ${np+1}: клик по «${nextName}»`,`point ${np+1}: click “${nextName}”`);}
+  else if(picking){cue.hidden=false;cue.textContent=missingLayer||
+    L(`Пара ${np+1} · ${nextName} · ${pending?'та же точка':'первая точка'}`,
+      `Pair ${np+1} · ${nextName} · ${pending?'matching point':'first point'}`);}
   else if(netting&&an){cue.hidden=false;cue.textContent=an.name+L(': клик — точка · Alt+клик — переходное · Ctrl+клик — новый NET (via)',': click — point · Alt+click — via · Ctrl+click — new NET (via)');}
   else if(clickMode==='move'){cue.hidden=false;cue.textContent=xfMode==='persp'
     ?L('перспектива: тяните жёлтые углы · голубые ручки по краям окна — направляющие · клик — масштаб',

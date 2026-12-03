@@ -3,7 +3,9 @@
 /* net point visibility: a via (multi-layer point) shows on both sides whatever the layer filter */
 const ptShown=(pt,lay)=>{ if(pt.via||xray) return true;   /* via: both sides; others: their side only */
   const sd=pt.side||lay.side; return sd==='any'||sd===boardSide; };
+const alignmentLayer=()=>pending?byId(refId):sel_();
 function layerShown(l){
+  if(clickMode==='align') return l===alignmentLayer();
   if(!l.on||!onSide(l)) return false;
   const P=parentOf(l); if(P&&!P.on) return false;
   if(l.kind==='video'&&l.vmode==='window') return false;   /* window mode: shown in the ВИДЕО tab only */
@@ -11,7 +13,7 @@ function layerShown(l){
   if(viewMode==='swipe') return l.id===sel||l.id===refId;
   return true;
 }
-function effOpacity(l){ return layerShown(l)? l.op*(sideOp[l.side]??1) : 0; }
+function effOpacity(l){ return layerShown(l)?(clickMode==='align'?1:l.op*(sideOp[l.side]??1)):0; }
 function xraySideOp(){   /* XRAY: side in view translucent (xrayOp), the far side opaque; off — both 100% */
   const o=boardSide==='top'?'bot':'top';
   sideOp[boardSide]=xray?xrayOp:1; sideOp[o]=1; }
@@ -60,18 +62,21 @@ function applyLayer(l){
     : cr ? `inset(${cr.y0}px ${l.w-cr.x1}px ${l.h-cr.y1}px ${cr.x0}px)` : 'none';
   if(l.vid) l.vid.style.clipPath=l.el.style.clipPath;
   { const c=cropRect(l); setMask(l.vid||l.el,featherMask(c.x0,c.y0,c.x1,c.y1,(l.fe||0)*Math.min(c.x1-c.x0,c.y1-c.y0))); }
-  const o=effOpacity(l);
-  l.box.style.setProperty('--op',o); l.box.style.opacity=o;
+  applyLayerPreview(l);
   l.box.style.filter=inverted?'invert(1) hue-rotate(180deg)':'none';
-  l.clip.style.mixBlendMode = isBottom(l)?'normal':l.blend;
   applyTint(l);
   const s=byId(sel);
   if(s && s!==l && s.H && s.pairs.some(pr=>pr.rl===l.id)) recompute(false);
   drawMarks(); save();
 }
+function applyLayerPreview(l){
+  const opacity=effOpacity(l);
+  l.box.style.setProperty('--op',opacity); l.box.style.opacity=opacity;
+  l.clip.style.mixBlendMode=clickMode==='align'||isBottom(l)?'normal':l.blend;
+}
 function applyAll(){ layers.forEach(applyLayer); applyClip(); if(booted)drawMarks(); }
 function applyClip(){
-  const on=viewMode==='swipe' && byId(sel) && byId(refId);
+  const on=clickMode!=='align' && viewMode==='swipe' && byId(sel) && byId(refId);
   vp.classList.toggle('swipe',!!on);
   const w=vp.clientWidth, px=swipe*w;
   layers.forEach(l=>{ l.clip.style.clipPath='none'; });
@@ -99,8 +104,15 @@ function pulseRange(l,target){
   if(l.id===target){ const o=effOpacity(l); return [o, o*.12]; }
   return null;
 }
+let alignmentPreview=false;
 function updateBlink(){
-  const target=(blinkOn&&clickMode==='align') ? (pending? refId : sel) : null;
+  const aligning=clickMode==='align';
+  if(aligning||alignmentPreview){
+    layers.forEach(applyLayerPreview);
+    if(aligning!==alignmentPreview) applyClip();
+  }
+  alignmentPreview=aligning;
+  const target=(blinkOn&&aligning) ? alignmentLayer()?.id : null;
   document.documentElement.style.setProperty('--pulseT',pulseT+'s');
   layers.forEach(l=>{ const r=pulseRange(l,target); l.box.classList.toggle('pulse',!!r);
     if(r){ l.box.style.setProperty('--phi',r[0]); l.box.style.setProperty('--plo',r[1]); } });
