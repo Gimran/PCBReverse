@@ -143,7 +143,7 @@ function renderVideo(){
   const md=grid('two',...[['move',L('Ручная деформация (M)','Free transform (M)'),L('рамка: масштаб / вращение (клик по слою переключает), ⊕ — центр','frame: scale / rotate (click the layer to toggle), ⊕ — pivot')],
      ['crop',L('Кроп','Crop'),L('участок кадра для снимка; края размываются внутри кропа','frame area for the snapshot; edges feather inside the crop')]].map(([m,tx,tt])=>{
       const b=btn(tx,tt,()=>videoMode(l,m),clickMode===m&&sel===l.id?'on':''); b.dataset.mode=m; b.dataset.lid=l.id;
-      b.disabled=win||(m==='move'&&!!l.H); return b; }));
+      b.disabled=win; return b; }));
   const M=mainOf(boardSide), sn=btn(L('Дополнить слой','Patch layer'),'',()=>snapPatch(l),'wide');
   sn.title=M?L('кадр — подслоем «'+M.name+'» ('+boardSide.toUpperCase()+' main, сторона в просмотре)',
                 'frame → sub-layer of “'+M.name+'” ('+boardSide.toUpperCase()+' main, the side in view)')

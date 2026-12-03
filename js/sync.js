@@ -60,8 +60,11 @@ function sync(){
     `“${mf.name}” → click a point of another NET (or a NET in the list) — merge into it · Esc / click empty — cancel`);}
   else if(picking){cue.hidden=false;cue.textContent=L(`точка ${np+1}: клик по «${nextName}»`,`point ${np+1}: click “${nextName}”`);}
   else if(netting&&an){cue.hidden=false;cue.textContent=an.name+L(': клик — точка · Alt+клик — переходное · Ctrl+клик — новый NET (via)',': click — point · Alt+click — via · Ctrl+click — new NET (via)');}
-  else if(clickMode==='move'){cue.hidden=false;cue.textContent=L(`деформация: ${xfMode==='scale'?'масштаб (углы — пропорц., стороны — по оси)':'вращение'} · клик по слою — сменить · ⊕ — центр (двойной клик — в центр) · Shift — шаг 15°`,
-    `transform: ${xfMode==='scale'?'scale (corners — proportional, sides — one axis)':'rotate'} · click the layer — switch · ⊕ — pivot (double-click — back to centre) · Shift — 15° steps`);}
+  else if(clickMode==='move'){cue.hidden=false;cue.textContent=xfMode==='persp'
+    ?L('перспектива: тяните углы независимо · внутри — сдвиг · клик — масштаб → вращение → перспектива',
+       'perspective: drag corners independently · inside — move · click — scale → rotate → perspective')
+    :L(`деформация: ${xfMode==='scale'?'масштаб (углы — пропорц., стороны — по оси)':'вращение'} · клик — масштаб → вращение → перспектива · ⊕ — центр · Shift — шаг 15°`,
+       `transform: ${xfMode==='scale'?'scale (corners — proportional, sides — one axis)':'rotate'} · click — scale → rotate → perspective · ⊕ — pivot · Shift — 15° steps`);}
   else if(clickMode==='pedit'&&peComp()){cue.hidden=false;cue.textContent=L(`расположение ${peComp().des}: ${peMode==='scale'?'масштаб (углы — пропорц., стороны — по оси)':'вращение'} · клик в рамке — сменить · внутри — сдвиг · ⊕ — центр (двойной клик — в центр) · Shift — шаг 15° · Esc / клик мимо — выход`,
     `place ${peComp().des}: ${peMode==='scale'?'scale (corners — proportional, sides — one axis)':'rotate'} · click in the frame — switch · inside — move · ⊕ — pivot (double-click — back to centre) · Shift — 15° steps · Esc / click outside — exit`);}
   else if(clickMode==='crop'){cue.hidden=false;cue.textContent=L('кроп «'+(s?s.name:'—')+'»: тяните стороны и углы, внутри — сдвиг рамки','crop “'+(s?s.name:'—')+'”: drag sides and corners, inside — move the frame');}
@@ -72,7 +75,7 @@ function sync(){
   $('rstCrop').disabled=!(sel_()&&sel_().crop);
   document.querySelectorAll('#vidRows [data-mode]').forEach(b=>  /* ВИДЕО tab copies of M / crop */
     b.classList.toggle('on',clickMode===b.dataset.mode&&sel===b.dataset.lid));
-  $('moveBtn').disabled=!!(sel_()&&sel_().H);
+  $('moveBtn').disabled=!sel_();
   $('gridBtn').classList.toggle('on',grid); vp.classList.toggle('nogrid',!grid);
   $('invBtn').classList.toggle('on',inverted); $('grayBtn').classList.toggle('on',grayView);
   $('flipBoard').textContent=L('Плата: ','Board: ')+(boardSide==='top'?'TOP':'BOT')+L(' · перевернуть (F)',' · flip (F)');

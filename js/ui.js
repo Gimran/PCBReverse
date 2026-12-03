@@ -34,19 +34,24 @@ vp.addEventListener('pointerdown',e=>{
     drag={t:'click',x:e.clientX,y:e.clientY,moved:false}; vp.setPointerCapture(e.pointerId); return; }
   if(clickMode==='move'){
     const hb=hitLayerBox(e);
+    if(hb&&hb.startsWith('corner')){ drag={t:'lpersp',i:+hb.slice(6),x:e.clientX,y:e.clientY,moved:false,
+      q:layerCorners(s).map(p=>worldOf(s,p))}; vp.setPointerCapture(e.pointerId); return; }
     if(hb==='piv'){ drag={t:'piv',x:e.clientX,y:e.clientY,moved:false}; vp.setPointerCapture(e.pointerId); return; }
     if(hb==='scale'||hb==='rot'){ const P=layerBox(s).P, m=evXY(e);
       drag={t:'l'+hb,x:e.clientX,y:e.clientY,moved:false,P,Pw:worldOf(s,pivotImg(s)),
-        d0:Math.hypot(m.x-P.x,m.y-P.y)||1, a0:Math.atan2(m.y-P.y,m.x-P.x), osc:s.scale, orot:s.rot, ox:s.x, oy:s.y};
+        d0:Math.hypot(m.x-P.x,m.y-P.y)||1, a0:Math.atan2(m.y-P.y,m.x-P.x), osc:s.scale, orot:s.rot, ox:s.x, oy:s.y,
+        q:s.H?layerCorners(s).map(p=>worldOf(s,p)):null};
       vp.setPointerCapture(e.pointerId); return; }
     if(hb==='sx'||hb==='sy'){   /* side handle: stretch along that image axis about the pivot */
       const pv=pivotImg(s), P=layerBox(s).P, m=evXY(e);
       const a=screenOf(worldOf(s,hb==='sx'?{x:0,y:pv.y}:{x:pv.x,y:0})), c=screenOf(worldOf(s,hb==='sx'?{x:s.w,y:pv.y}:{x:pv.x,y:s.h}));
       const len=Math.hypot(c.x-a.x,c.y-a.y)||1, u={x:(c.x-a.x)/len,y:(c.y-a.y)/len}, d0=(m.x-P.x)*u.x+(m.y-P.y)*u.y;
       if(Math.abs(d0)<4) return;   /* pivot under the handle: nothing to stretch about */
-      drag={t:'lstretch',a:hb,x:e.clientX,y:e.clientY,moved:false,P,u,d0,o:s[hb]||1,piv:{...pv},Pw:worldOf(s,pv)};
+      drag={t:'lstretch',a:hb,x:e.clientX,y:e.clientY,moved:false,P,u,d0,o:s[hb]||1,piv:{...pv},Pw:worldOf(s,pv),
+        q:s.H?layerCorners(s).map(p=>worldOf(s,p)):null};
       vp.setPointerCapture(e.pointerId); return; }
-    if(s&&!s.H){ drag={t:'layer',x:e.clientX,y:e.clientY,moved:false,ox:s.x,oy:s.y,inside:hb==='in'};
+    if(s){ drag={t:'layer',x:e.clientX,y:e.clientY,moved:false,ox:s.x,oy:s.y,inside:hb==='in',
+      q:s.H?layerCorners(s).map(p=>worldOf(s,p)):null};
       vp.classList.add('grabbing'); vp.setPointerCapture(e.pointerId); }
     return; }
   if(clickMode==='crop'){
@@ -86,7 +91,7 @@ vp.addEventListener('dblclick',e=>{
 vp.addEventListener('pointermove',e=>{
   if(!drag){
     if(clickMode==='move'){ const h=hitLayerBox(e);
-      let c=h==='piv'?'move':h==='scale'?'nwse-resize':h==='rot'?'alias':'';
+      let c=h==='piv'?'move':h==='scale'?'nwse-resize':h==='rot'?'alias':h&&h.startsWith('corner')?'crosshair':'';
       if(h==='sx'||h==='sy'){ const q=layerBox(sel_()).q, v=h==='sx'?{x:q[1].x-q[0].x,y:q[1].y-q[0].y}:{x:q[3].x-q[0].x,y:q[3].y-q[0].y};
         c=Math.abs(v.x)>=Math.abs(v.y)?'ew-resize':'ns-resize'; }
       vp.style.cursor=c; }
@@ -105,17 +110,28 @@ vp.addEventListener('pointermove',e=>{
   if(Math.hypot(dx,dy)>3)drag.moved=true;
   if(drag.t==='pan'){view.x=drag.ox+dx; view.y=drag.oy+dy; applyView(); return;}
   if(PDRAG.has(drag.t)){ if(drag.moved) partDragMove(drag,e); return; }
-  if(drag.t==='layer'){const s=sel_(); if(!s||s.H)return;
+  if(drag.t==='lpersp'){ const s=sel_(); if(!s||!drag.moved)return;
+    const q=drag.q.map(p=>({...p})), d=screenDelta(dx,dy);
+    q[drag.i].x+=d.x; q[drag.i].y+=d.y;
+    if(setLayerQuad(s,q)){ applyLayer(s); sync(); } return; }
+  if(drag.t==='layer'){const s=sel_(); if(!s)return;
     const d=screenDelta(dx,dy);
+    if(drag.q){ if(drag.moved&&setLayerQuad(s,drag.q.map(p=>({x:p.x+d.x,y:p.y+d.y})))){applyLayer(s);sync();} return; }
     s.x=drag.ox+d.x; s.y=drag.oy+d.y; applyLayer(s); sync(); return;}
   if(drag.t==='piv'){ const s=sel_(); if(!s)return; s.piv=imgOf(s,worldFromEvent(e)); drawMarks(); return; }
-  if(drag.t==='lstretch'){ const s=sel_(); if(!s||s.H)return;
+  if(drag.t==='lstretch'){ const s=sel_(); if(!s)return;
     const m=evXY(e), d=(m.x-drag.P.x)*drag.u.x+(m.y-drag.P.y)*drag.u.y;
+    if(drag.q){ const k=Math.max(.01,d/drag.d0), u=screenDelta(drag.u.x,drag.u.y), len=Math.hypot(u.x,u.y); u.x/=len;u.y/=len;
+      if(setLayerQuad(s,drag.q.map(p=>{const t=((p.x-drag.Pw.x)*u.x+(p.y-drag.Pw.y)*u.y)*(k-1);return {x:p.x+t*u.x,y:p.y+t*u.y};}))){applyLayer(s);sync();} return; }
     s[drag.a]=Math.max(.01,+(drag.o*d/drag.d0).toFixed(4));
     s.x=s.y=0; const v=T(s,drag.piv); s.x=drag.Pw.x-v.x; s.y=drag.Pw.y-v.y;   /* pivot stays in place */
     applyLayer(s); sync(); return;}
-  if(drag.t==='lscale'||drag.t==='lrot'){ const s=sel_(); if(!s||s.H)return;
+  if(drag.t==='lscale'||drag.t==='lrot'){ const s=sel_(); if(!s)return;
     const m=evXY(e), px=m.x-drag.P.x, py=m.y-drag.P.y, W=drag.Pw, t0={x:drag.ox-W.x,y:drag.oy-W.y};
+    if(drag.q){ let a=(Math.atan2(py,px)-drag.a0)*180/Math.PI;
+      if(!!view.fh!==!!view.fv)a=-a; if(e.shiftKey)a=Math.round(a/15)*15;
+      const k=Math.max(.01,Math.hypot(px,py)/drag.d0);
+      if(setLayerQuad(s,drag.q.map(p=>{const v={x:p.x-W.x,y:p.y-W.y},r=drag.t==='lrot'?rotV(v,a*Math.PI/180):{x:v.x*k,y:v.y*k};return {x:W.x+r.x,y:W.y+r.y};}))){applyLayer(s);sync();} return; }
     if(drag.t==='lscale'){       /* scale about the pivot: t' = Pw + k (t - Pw) */
       s.scale=Math.max(.01,+(drag.osc*Math.hypot(px,py)/drag.d0).toFixed(4));
       const k=s.scale/drag.osc; s.x=W.x+k*t0.x; s.y=W.y+k*t0.y;
@@ -161,7 +177,8 @@ vp.addEventListener('pointerup',e=>{
   if(e.button!==0)return;
   const d=drag; drag=null; vp.classList.remove('grabbing');
   if(d&&PDRAG.has(d.t)){ partDragEnd(d); return; }
-  if(d&&d.t==='layer'&&!d.moved&&d.inside){ xfMode=xfMode==='scale'?'rot':'scale'; drawMarks(); sync(); return; }
+  if(d&&d.t==='layer'&&!d.moved&&d.inside){ xfMode=xfMode==='scale'?'rot':xfMode==='rot'?'persp':'scale'; drawMarks(); sync(); return; }
+  if(d&&['layer','lpersp','lscale','lrot','lstretch'].includes(d.t)&&d.moved){ save(); return; }
   if(d&&d.t==='comp'&&d.moved){ const c=comps.find(o=>o.id===d.id);
     if(c&&autoPins(c)){ renderProps(); drawMarks(); save(); } return; }
   if(d&&d.t==='icpad'){ const c=comps.find(o=>o.id===d.id);
@@ -251,7 +268,6 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
 });
 function videoMode(l,mode,force){ /* make the video layer active and toggle M / crop on it */
   sel=l.id; if(refId===sel) refId=(layers.find(x=>x.id!==sel)||l).id;
-  if(mode==='move'&&l.H) mode='crop';
   clickMode=(!force&&clickMode===mode)?'none':mode; pending=null; calib=null;
   renderCards(); renderVideo(); applyAll(); sync(); syncComps(); drawMarks();
 }

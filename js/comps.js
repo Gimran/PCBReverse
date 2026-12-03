@@ -11,7 +11,7 @@ function compCorners(c){
     centre:{x:c.x,y:c.y}
   };
 }
-/* manual transform (mode M), CorelDRAW-like: click on the layer toggles scale / rotate handles,
+/* manual transform (mode M): click cycles scale / rotate / perspective handles,
    ⊕ = pivot for both (image px of the layer, runtime, default centre, drag to move, double-click resets) */
 let xfMode='scale';
 const pivotImg=l=>l.piv||{x:l.w/2,y:l.h/2};
@@ -22,6 +22,15 @@ function layerBox(l){
   const e=[['sy',{x:l.w/2,y:0}],['sx',{x:l.w,y:l.h/2}],['sy',{x:l.w/2,y:l.h}],['sx',{x:0,y:l.h/2}]]   /* side midpoints */
     .map(([a,p])=>({a,p:screenOf(worldOf(l,p))}));
   return {q, e, P:screenOf(worldOf(l,pivotImg(l)))};
+}
+const layerCorners=l=>[{x:0,y:0},{x:l.w,y:0},{x:l.w,y:l.h},{x:0,y:l.h}];
+/* Reject folded/degenerate quads: they put the projective horizon inside the image. */
+function setLayerQuad(l,q){
+  const cross=q.map((a,i)=>{const b=q[(i+1)%4],c=q[(i+2)%4];return (b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x);});
+  if(!cross.every(v=>v>1e-4)&&!cross.every(v=>v< -1e-4)) return false;
+  const f=fitTransform(layerCorners(l),q,{model:'persp'});
+  if(!f||!f.H.every(Number.isFinite)) return false;
+  l.H=f.H; return true;
 }
 function drawPivot(P){
   const g=(a)=>marks.appendChild(svg(a[0],a[1]));
@@ -34,21 +43,23 @@ function frame(q,dash){ const pts=q.map(p=>p.x+','+p.y).join(' ');
   marks.appendChild(svg('polygon',{points:pts,fill:'none',stroke:'#000',opacity:.5,'stroke-width':3}));
   marks.appendChild(svg('polygon',{points:pts,fill:'none',stroke:'#fff','stroke-width':1,'stroke-dasharray':dash||'6 4'})); }
 function drawLayerBox(){
-  const l=sel_(); if(!l||l.H) return;
+  const l=sel_(); if(!l) return;
   const b=layerBox(l); frame(b.q);
   if(xfMode==='scale'){
     b.q.forEach(p=>marks.appendChild(svg('rect',{x:p.x-5,y:p.y-5,width:10,height:10,fill:'#fff',stroke:'#000','stroke-width':1})));
     b.e.forEach(({p})=>marks.appendChild(svg('rect',{x:p.x-4,y:p.y-4,width:8,height:8,fill:'#fff',stroke:'#000','stroke-width':1}))); }
+  else if(xfMode==='persp') b.q.forEach(p=>marks.appendChild(svg('polygon',{points:`${p.x},${p.y-7} ${p.x+7},${p.y} ${p.x},${p.y+7} ${p.x-7},${p.y}`,fill:'#ffd166',stroke:'#000','stroke-width':1})));
   else b.q.forEach(p=>{ /* curved-arrow rotation handles at the corners */
     const t=svg('text',{x:p.x,y:p.y,fill:'#fff',stroke:'#000','stroke-width':3,'paint-order':'stroke','font-size':18,
       'font-weight':700,'text-anchor':'middle','dominant-baseline':'central'}); t.textContent='↻'; marks.appendChild(t); });
-  drawPivot(b.P);
+  if(xfMode!=='persp') drawPivot(b.P);
 }
 function hitLayerBox(e){ /* -> 'piv' | 'scale' | 'sx' | 'sy' | 'rot' | 'in' | null */
-  const l=sel_(); if(!l||l.H) return null;
+  const l=sel_(); if(!l) return null;
   const m=evXY(e), b=layerBox(l);
-  if(Math.hypot(m.x-b.P.x,m.y-b.P.y)<=9) return 'piv';
-  if(b.q.some(p=>Math.hypot(m.x-p.x,m.y-p.y)<=10)) return xfMode==='scale'?'scale':'rot';
+  if(xfMode!=='persp'&&Math.hypot(m.x-b.P.x,m.y-b.P.y)<=9) return 'piv';
+  const corner=b.q.findIndex(p=>Math.hypot(m.x-p.x,m.y-p.y)<=10);
+  if(corner>=0) return xfMode==='persp'?'corner'+corner:xfMode==='scale'?'scale':'rot';
   if(xfMode==='scale'){ const h=b.e.find(({p})=>Math.hypot(m.x-p.x,m.y-p.y)<=9); if(h) return h.a; }
   return inLayer(l,e)?'in':null;
 }
