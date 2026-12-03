@@ -56,7 +56,8 @@ function applyLayer(l){
     l.box.style.transform=`translate(-50%,-50%) translate(${l.x}px,${l.y}px) rotate(${l.rot}deg) scale(${kX(l)},${kY(l)})`;
   }
   const cr=l.crop;
-  l.el.style.clipPath = cr ? `inset(${cr.y0}px ${l.w-cr.x1}px ${l.h-cr.y1}px ${cr.x0}px)` : 'none';
+  l.el.style.clipPath = cr?.quad ? `polygon(${cr.quad.map(p=>`${p.x}px ${p.y}px`).join(',')})`
+    : cr ? `inset(${cr.y0}px ${l.w-cr.x1}px ${l.h-cr.y1}px ${cr.x0}px)` : 'none';
   if(l.vid) l.vid.style.clipPath=l.el.style.clipPath;
   { const c=cropRect(l); setMask(l.vid||l.el,featherMask(c.x0,c.y0,c.x1,c.y1,(l.fe||0)*Math.min(c.x1-c.x0,c.y1-c.y0))); }
   const o=effOpacity(l);

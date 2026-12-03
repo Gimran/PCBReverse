@@ -40,7 +40,7 @@ vp.addEventListener('pointerdown',e=>{
     }
     const hb=hitLayerBox(e);
     if(hb&&hb.startsWith('corner')){ drag={t:'lpersp',i:+hb.slice(6),x:e.clientX,y:e.clientY,moved:false,
-      q:layerCorners(s).map(p=>worldOf(s,p))}; vp.setPointerCapture(e.pointerId); return; }
+      q:visibleLayerCorners(s).map(p=>worldOf(s,p)), source:visibleLayerCorners(s)}; vp.setPointerCapture(e.pointerId); return; }
     if(hb==='piv'){ drag={t:'piv',x:e.clientX,y:e.clientY,moved:false}; vp.setPointerCapture(e.pointerId); return; }
     if(hb==='scale'||hb==='rot'){ const P=layerBox(s).P, m=evXY(e);
       drag={t:'l'+hb,x:e.clientX,y:e.clientY,moved:false,P,Pw:worldOf(s,pivotImg(s)),
@@ -49,11 +49,11 @@ vp.addEventListener('pointerdown',e=>{
       vp.setPointerCapture(e.pointerId); return; }
     if(hb==='sx'||hb==='sy'){   /* side handle: stretch along that image axis about the pivot */
       const pv=pivotImg(s), P=layerBox(s).P, m=evXY(e);
-      const a=screenOf(worldOf(s,hb==='sx'?{x:0,y:pv.y}:{x:pv.x,y:0})), c=screenOf(worldOf(s,hb==='sx'?{x:s.w,y:pv.y}:{x:pv.x,y:s.h}));
+      const box=layerBox(s), a=box.e[hb==='sx'?3:0].p, c=box.e[hb==='sx'?1:2].p;
       const len=Math.hypot(c.x-a.x,c.y-a.y)||1, u={x:(c.x-a.x)/len,y:(c.y-a.y)/len}, d0=(m.x-P.x)*u.x+(m.y-P.y)*u.y;
       if(Math.abs(d0)<4) return;   /* pivot under the handle: nothing to stretch about */
       drag={t:'lstretch',a:hb,x:e.clientX,y:e.clientY,moved:false,P,u,d0,o:s[hb]||1,piv:{...pv},Pw:worldOf(s,pv),
-        q:s.H?layerCorners(s).map(p=>worldOf(s,p)):null};
+        q:(s.H||s.crop?.quad)?layerCorners(s).map(p=>worldOf(s,p)):null};
       vp.setPointerCapture(e.pointerId); return; }
     if(s){ drag={t:'layer',x:e.clientX,y:e.clientY,moved:false,ox:s.x,oy:s.y,inside:hb==='in',
       q:s.H?layerCorners(s).map(p=>worldOf(s,p)):null};
@@ -61,7 +61,7 @@ vp.addEventListener('pointerdown',e=>{
     return; }
   if(clickMode==='crop'){
     const h=s&&hitCropBox(e);
-    if(h){ drag={t:'crop',x:e.clientX,y:e.clientY,moved:false,h,oc:{...cropRect(s)},o:imgOf(s,worldFromEvent(e))};
+    if(h){ drag={t:'crop',x:e.clientX,y:e.clientY,moved:false,h,oc:cropScreenRect(s),bounds:cropScreenRect(s,true)};
       vp.setPointerCapture(e.pointerId); }
     return; }
   {
@@ -127,7 +127,7 @@ vp.addEventListener('pointermove',e=>{
   if(drag.t==='lpersp'){ const s=sel_(); if(!s||!drag.moved)return;
     const q=drag.q.map(p=>({...p})), d=screenDelta(dx,dy);
     q[drag.i].x+=d.x; q[drag.i].y+=d.y;
-    if(setLayerQuad(s,q)){ applyLayer(s); sync(); } return; }
+    if(setLayerQuad(s,q,drag.source)){ applyLayer(s); sync(); } return; }
   if(drag.t==='layer'){const s=sel_(); if(!s)return;
     const d=screenDelta(dx,dy);
     if(drag.q){ if(drag.moved&&setLayerQuad(s,drag.q.map(p=>({x:p.x+d.x,y:p.y+d.y})))){applyLayer(s);sync();} return; }
@@ -157,17 +157,34 @@ vp.addEventListener('pointermove',e=>{
       const v=rotV(t0,(a-drag.orot)*Math.PI/180); s.x=W.x+v.x; s.y=W.y+v.y;
     }
     applyLayer(s); sync(); return;}
-  if(drag.t==='crop'){ const s=sel_(); if(!s)return;
-    const q=imgOf(s,worldFromEvent(e)), c={...drag.oc}, h=drag.h, MIN=8;
-    const cx=v=>Math.max(0,Math.min(s.w,v)), cy=v=>Math.max(0,Math.min(s.h,v));
-    if(h.ex==='in'){ const dx=Math.max(-c.x0,Math.min(s.w-c.x1,q.x-drag.o.x)), dy=Math.max(-c.y0,Math.min(s.h-c.y1,q.y-drag.o.y));
-      c.x0+=dx; c.x1+=dx; c.y0+=dy; c.y1+=dy; }
-    else {
-      if(h.ex==='x0') c.x0=Math.min(cx(q.x),c.x1-MIN); if(h.ex==='x1') c.x1=Math.max(cx(q.x),c.x0+MIN);
-      if(h.ey==='y0') c.y0=Math.min(cy(q.y),c.y1-MIN); if(h.ey==='y1') c.y1=Math.max(cy(q.y),c.y0+MIN);
+  if(drag.t==='crop'){ const s=sel_(); if(!s||!drag.moved)return;
+    const c={...drag.oc}, b=drag.bounds, h=drag.h;
+    const minW=Math.min(8,c.x1-c.x0), minH=Math.min(8,c.y1-c.y0);
+    const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+    if(h.ex==='in'){
+      const mx=clamp(dx,b.x0-c.x0,b.x1-c.x1), my=clamp(dy,b.y0-c.y0,b.y1-c.y1);
+      c.x0+=mx; c.x1+=mx; c.y0+=my; c.y1+=my;
     }
-    for(const k in c) c[k]=Math.round(c[k]*10)/10;
-    s.crop=(c.x0<=0&&c.y0<=0&&c.x1>=s.w&&c.y1>=s.h)?null:c; applyLayer(s); return; }
+    else {
+      if(h.ex==='x0') c.x0=clamp(c.x0+dx,b.x0,c.x1-minW);
+      if(h.ex==='x1') c.x1=clamp(c.x1+dx,c.x0+minW,b.x1);
+      if(h.ey==='y0') c.y0=clamp(c.y0+dy,b.y0,c.y1-minH);
+      if(h.ey==='y1') c.y1=clamp(c.y1+dy,c.y0+minH,b.y1);
+    }
+    if(Object.keys(c).every(k=>c[k]===b[k])) s.crop=null;
+    else {
+      const r=vp.getBoundingClientRect();
+      const world=rectPoints(c).map(p=>worldFromEvent({clientX:r.left+p.x,clientY:r.top+p.y}));
+      const inverse=s.H&&invH(s.H);
+      if(inverse){
+        const w=world.map(p=>1+inverse[6]*p.x+inverse[7]*p.y);
+        if(!w.every(v=>v>1e-8)&&!w.every(v=>v< -1e-8))return;
+      }
+      const quad=world.map(p=>imgOf(s,p));
+      if(!quad.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)))return;
+      s.crop={...pointBounds(quad),quad};
+    }
+    applyLayer(s); return; }
   if(drag.t==='note'){ const n=notes.find(o=>o.id===drag.id); if(!n)return;
     const d=screenDelta(dx,dy), o=drag.o, w=worldFromEvent(e);
     if(!drag.h||(drag.h==='a'&&n.t==='circle')){ n.a={x:o.a.x+d.x,y:o.a.y+d.y}; if(o.b&&!drag.h) n.b={x:o.b.x+d.x,y:o.b.y+d.y}; }
@@ -192,7 +209,7 @@ vp.addEventListener('pointerup',e=>{
   const d=drag; drag=null; vp.classList.remove('grabbing');
   if(d&&PDRAG.has(d.t)){ partDragEnd(d); return; }
   if(d&&d.t==='layer'&&!d.moved&&d.inside){ xfMode=xfMode==='scale'?'rot':xfMode==='rot'?'persp':'scale'; drawMarks(); sync(); return; }
-  if(d&&['layer','lpersp','lscale','lrot','lstretch'].includes(d.t)&&d.moved){ save(); return; }
+  if(d&&['layer','lpersp','lscale','lrot','lstretch','crop'].includes(d.t)&&d.moved){ save(); return; }
   if(d&&d.t==='comp'&&d.moved){ const c=comps.find(o=>o.id===d.id);
     if(c&&autoPins(c)){ renderProps(); drawMarks(); save(); } return; }
   if(d&&d.t==='icpad'){ const c=comps.find(o=>o.id===d.id);

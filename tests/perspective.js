@@ -44,9 +44,30 @@ const path=require('node:path');
       const box=layerBox(sel_()),pivot=box.P,c=box.q[1];
       event('pointerdown',c);event('pointermove',{x:pivot.x+(c.x-pivot.x)*1.1,y:pivot.y+(c.y-pivot.y)*1.1});event('pointerup',c);
       if(!sel_().H.every(Number.isFinite))throw Error('Scale after perspective failed');
+      const layer=sel_(), warp=JSON.stringify(layer.H);
+      clickMode='crop';drawMarks();
+      const crop=cropScreenRect(layer);
+      const handle=cropHandles(crop)[0].p, endCrop={x:handle.x+40,y:handle.y+30};
+      event('pointerdown',handle);event('pointermove',endCrop);event('pointerup',endCrop);
+      if(!layer.crop?.quad||!layer.el.style.clipPath.startsWith('polygon(')||JSON.stringify(layer.H)!==warp)
+        throw Error('Cropped warped image should use its polygon mask without changing the warp');
+      const near=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<1e-5;
+      const expected=rectPoints({...crop,x0:endCrop.x,y0:endCrop.y});
+      if(!layerBox(layer).q.every((p,i)=>near(p,expected[i])))throw Error('Transform frame does not follow rectangular crop');
+      if(!cropHandles(cropScreenRect(layer)).slice(0,4).every((h,i)=>near(h.p,expected[i])))
+        throw Error('Crop handles are not rectangular after perspective');
+      clickMode='move';xfMode='persp';drawMarks();
+      const movedCrop={x:endCrop.x+12,y:endCrop.y+10};
+      event('pointerdown',endCrop);event('pointermove',movedCrop);event('pointerup',movedCrop);
+      if(!near(layerBox(layer).q[0],movedCrop)||!layerBox(layer).q.slice(1).every((p,i)=>near(p,expected[i+1])))
+        throw Error('Perspective does not use crop corners as handles');
+      layer.H=null;layer.crop={x0:60,y0:40,x1:320,y1:250};applyLayer(layer);
+      const oldCropFrame=rectPoints(layer.crop).map(p=>screenOf(worldOf(layer,p)));
+      if(!layerBox(layer).q.every((p,i)=>near(p,oldCropFrame[i]))||!layer.el.style.clipPath.startsWith('inset('))
+        throw Error('Legacy crop not preserved');
       return true;
     });
     assert.ok(result);assert.deepEqual(errors,[]);
-    console.log('OK perspective: mode cycle, deforming grid, draggable fixed guides, mirrored/rotated drag, undo/redo, scale after warp');
+    console.log('OK perspective, guides, undo/redo, rectangular crop after warp, transform around crop, legacy crop');
   }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
