@@ -521,7 +521,7 @@ $('newProj').onclick=()=>{
   idb.clearScope().catch(()=>{}).then(()=>location.reload()); };
 
 addEventListener('keydown',e=>{
-  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if(e.target.matches?.('input, select, textarea'))return;
   const st=e.shiftKey?10:1, s=sel_(); let h=true;
   if(e.altKey&&e.code==='KeyA'){ e.preventDefault(); startMerge(); return; }   /* Alt+A: assign NET */
   if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.code==='KeyZ'||e.code==='KeyY')){ e.preventDefault();   /* undo / redo */

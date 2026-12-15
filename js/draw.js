@@ -5,8 +5,11 @@ const nid=()=>'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 function segD(p,a,b){ const vx=b.x-a.x, vy=b.y-a.y, l=vx*vx+vy*vy||1;
   const t=Math.max(0,Math.min(1,((p.x-a.x)*vx+(p.y-a.y)*vy)/l)); return Math.hypot(p.x-a.x-t*vx,p.y-a.y-t*vy); }
 function noteGeom(n){ /* screen geometry */
-  if(n.t==='text'){ const p=screenOf(n.a), w=Math.max(1,(n.txt||'').length)*n.fs*.6;
-    return {p, box:{x0:p.x-3,y0:p.y-n.fs*.65,x1:p.x+w+3,y1:p.y+n.fs*.65}}; }
+  if(n.t==='text'){
+    const p=screenOf(n.a), fs=n.fs||16, lines=(n.txt||'').split(/\r\n?|\n/), step=fs*1.25;
+    const w=lines.reduce((max,line)=>Math.max(max,line.length),1)*fs*.6;
+    return {p,fs,lines,step,box:{x0:p.x-3,y0:p.y-fs*.65,x1:p.x+w+3,y1:p.y+step*(lines.length-1)+fs*.65}};
+  }
   if(n.t==='circle') return {c:screenOf(n.a), r:Math.abs((n.r||0)*view.z)};
   if(n.t==='rect') return {q:[{x:n.a.x,y:n.a.y},{x:n.b.x,y:n.a.y},{x:n.b.x,y:n.b.y},{x:n.a.x,y:n.b.y}].map(screenOf)};
   return {A:screenOf(n.a), B:screenOf(n.b)};
@@ -22,9 +25,16 @@ function drawNotes(){
     const g=noteGeom(n), col=n.col||'#ffd400', w=n.w||2, hc=haloFor(col);
     const both=(tag,a)=>{ marks.appendChild(svg(tag,{...a,fill:'none',stroke:hc,'stroke-width':w+3,opacity:.5,'stroke-linecap':'round','stroke-linejoin':'round'}));
       marks.appendChild(svg(tag,{...a,fill:'none',stroke:col,'stroke-width':w,'stroke-linecap':'round','stroke-linejoin':'round'})); };
-    if(n.t==='text'){ const t=svg('text',{x:g.p.x,y:g.p.y,fill:col,'font-size':n.fs||16,'font-weight':600,'dominant-baseline':'central',
-        'font-family':'IBM Plex Sans, sans-serif',stroke:hc,'stroke-width':Math.max(3,(n.fs||16)/5),'paint-order':'stroke','stroke-linejoin':'round'});
-      t.textContent=n.txt||''; marks.appendChild(t); }
+    if(n.t==='text'){
+      const t=svg('text',{fill:col,'font-size':g.fs,'font-weight':600,'dominant-baseline':'central',
+        'font-family':'IBM Plex Sans, sans-serif',stroke:hc,'stroke-width':Math.max(3,g.fs/5),'paint-order':'stroke','stroke-linejoin':'round'});
+      g.lines.forEach((line,i)=>{
+        const row=svg('tspan',{x:g.p.x,y:g.p.y+i*g.step});
+        row.textContent=line;
+        t.appendChild(row);
+      });
+      marks.appendChild(t);
+    }
     else if(n.t==='circle') both('circle',{cx:g.c.x,cy:g.c.y,r:g.r});
     else if(n.t==='rect') both('polygon',{points:g.q.map(q=>q.x+','+q.y).join(' ')});
     else { const d=Math.hypot(g.B.x-g.A.x,g.B.y-g.A.y)||1, ux=(g.B.x-g.A.x)/d, uy=(g.B.y-g.A.y)/d, h=Math.max(10,w*4), hw=h*.55;

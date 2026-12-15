@@ -50,9 +50,14 @@ function renderNoteProps(n){
   const kind={text:L('надпись','label'),arrow:L('стрелка','arrow'),rect:L('прямоугольник','rectangle'),circle:L('круг','circle')}[n.t];
   const k=document.createElement('span'); k.className='val'; k.style.textAlign='left'; k.style.flex='1'; k.textContent=kind;
   propRow(box,L('фигура','shape'),k);
-  if(n.t==='text'){ const t=document.createElement('input'); t.type='text'; t.id='noteTxt'; t.value=n.txt||'';
-    t.oninput=()=>{ n.txt=t.value; drawMarks(); save(); }; t.onkeydown=e=>{ if(e.key==='Enter'||e.key==='Escape') t.blur(); };
-    propRow(box,L('текст','text'),t); }
+  if(n.t==='text'){
+    const t=document.createElement('textarea');
+    const label=L('текст','text');
+    t.id='noteTxt'; t.rows=3; t.value=n.txt||''; t.setAttribute('aria-label',label);
+    t.oninput=()=>{ n.txt=t.value; drawMarks(); save(); };
+    t.onkeydown=e=>{ if(e.key==='Escape'&&!e.isComposing){ e.stopPropagation(); t.blur(); } };
+    propRow(box,label,t);
+  }
   const col=document.createElement('input'); col.type='color'; col.value=n.col||'#ffd400';
   col.oninput=()=>{ n.col=drawStyle.col=col.value; drawMarks(); syncDraw(); save(); }; propRow(box,L('цвет','color'),col);
   const key=n.t==='text'?'fs':'w', mn=n.t==='text'?8:1, mx=n.t==='text'?64:10;
