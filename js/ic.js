@@ -150,7 +150,7 @@ function drawIC(c,col,isSel){
     if(hot) pe.setAttribute('data-hot','');
     marks.appendChild(pe);
     const fd=Math.min(40,(round?2*rr:pw)*.6);   /* text height: 60% of the pad width */
-    if(fd>=4.5){ const ta=textAng(nv).ang;   /* the number turns with the part too */
+    if(fd>=4.5&&!(c.pads.length===2&&nc)){ const ta=textAng(nv).ang;   /* the number turns with the part too */
       const t=svg('text',{x:q.x,y:q.y,fill:'#fff',stroke:'#000','stroke-width':Math.max(1.5,fd*.28),'paint-order':'stroke',
         'font-size':fd.toFixed(2),'font-weight':600,'text-anchor':'middle','dominant-baseline':'central','font-family':'IBM Plex Mono, monospace',
         transform:`rotate(${ta.toFixed(2)} ${q.x} ${q.y})`});

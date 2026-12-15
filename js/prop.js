@@ -119,20 +119,20 @@ function drawComps(){
       if(nc){ pe.setAttribute('fill',nc.color); pe.setAttribute('fill-opacity',hot?'.6':'.4'); }   /* NET colour tint; focused NET — stronger */
       if(hot) pe.setAttribute('data-hot','');
     });
-    /* pin numbers — centred on pads, skipped when the part is too small on screen */
+    /* A named NET takes the place of the pin number on a two-terminal pad. */
     [['p1','1',c.n1],['p2','2',c.n2]].forEach(([k,num,net])=>{
       const q=g[k].map(scr);
       const pw=Math.min(Math.hypot(q[1].x-q[0].x,q[1].y-q[0].y),Math.hypot(q[2].x-q[1].x,q[2].y-q[1].y));
       if(pw<5) return;
-      let cx=q.reduce((a,p)=>a+p.x,0)/4, cy=q.reduce((a,p)=>a+p.y,0)/4;
-      let fs=Math.max(9,Math.min(14,pw*.8));
+      const cx=q.reduce((a,p)=>a+p.x,0)/4, cy=q.reduce((a,p)=>a+p.y,0)/4;
       const nc=net&&nets.find(n=>n.id===net);
-      if(nc){   /* inner box of the (possibly turned) pad: number on top, NET name below */
+      if(nc){   /* inner box of the (possibly turned) pad */
         const xs=q.map(p=>p.x), ys=q.map(p=>p.y), a=((c.rot||0)%90+90)%90, k=a===0?1:.7;
         const bw=(Math.max(...xs)-Math.min(...xs))*k, bh=(Math.max(...ys)-Math.min(...ys))*k;
-        fs=Math.max(7,Math.min(fs,bh*.38));
-        padNet(cx,cy+bh*.2,bw*.92,bh*.4,nc,hlNet===nc.id);
-        cy-=bh*.2; }
+        padNet(cx,cy,bw*.92,bh*.8,nc,hlNet===nc.id);
+        return;
+      }
+      const fs=Math.max(9,Math.min(14,pw*.8));
       const t=svg('text',{x:cx,y:cy,fill:'#fff',stroke:'#000','stroke-width':2.5,'paint-order':'stroke',
         'font-size':fs,'font-weight':600,'text-anchor':'middle','dominant-baseline':'central',
         'font-family':'IBM Plex Mono, monospace'});
