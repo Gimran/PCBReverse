@@ -235,8 +235,15 @@ vp.addEventListener('pointerup',e=>{
     drawMarks(); syncComps(); save(); return;
   }
   if(clickMode==='draw'){
-    if(drawTool==='text'){ const n={id:nid(),t:'text',a:{x:m.x,y:m.y},txt:L('текст','text'),col:drawStyle.col,fs:drawStyle.fs,w:0,side:boardSide};
-      notes.push(n); selNote=n.id; save(); renderProp(); drawMarks(); focusProp('noteTxt'); }   /* type the text right away */
+    if(isTextNote(drawTool)){
+      const n={id:nid(),t:drawTool,a:m,txt:L('текст','text'),col:drawStyle.col,fs:drawStyle.fs,w:0,side:boardSide};
+      if(drawTool==='bubble'){
+        n.tip=m;
+        const q=evXY(e), offset=screenDelta(q.x>vp.clientWidth*.65?-110:32,q.y<60?48:-40);
+        n.a={x:m.x+offset.x,y:m.y+offset.y};
+      }
+      notes.push(n); selNote=n.id; save(); renderProp(); drawMarks(); focusProp('noteTxt');
+    }
     else { selNote=null; renderProp(); drawMarks(); }
     return; }
   if(clickMode==='comp'){
@@ -490,7 +497,7 @@ $('drawBtn').onclick=()=>{ clickMode=clickMode==='draw'?'none':'draw'; if(clickM
 document.querySelectorAll('#drawTools [data-tool]').forEach(b=>b.onclick=()=>{ drawTool=b.dataset.tool;
   if(clickMode!=='draw'){ clickMode='draw'; showDraw=true; pending=null; calib=null; } sync(); drawMarks(); });
 const styleSel=(k,v)=>{ drawStyle[k]=v; const n=notes.find(o=>o.id===selNote);
-  if(n&&clickMode==='draw'&&((k==='fs')===(n.t==='text')||k==='col')) n[k]=v; syncDraw(); renderProp(); drawMarks(); save(); };
+  if(n&&clickMode==='draw'&&((k==='fs')===isTextNote(n.t)||k==='col')) n[k]=v; syncDraw(); renderProp(); drawMarks(); save(); };
 $('drawCol').oninput=e=>styleSel('col',e.target.value);
 $('drawW').oninput=e=>styleSel('w',+e.target.value);
 $('drawFs').oninput=e=>styleSel('fs',+e.target.value);

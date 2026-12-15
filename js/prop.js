@@ -47,10 +47,10 @@ function renderNetProps(net){
 }
 function renderNoteProps(n){
   const box=$('noteProps'); box.innerHTML=''; if(!n) return;
-  const kind={text:L('надпись','label'),arrow:L('стрелка','arrow'),rect:L('прямоугольник','rectangle'),circle:L('круг','circle')}[n.t];
+  const kind={text:L('надпись','label'),bubble:L('выноска','callout'),arrow:L('стрелка','arrow'),rect:L('прямоугольник','rectangle'),circle:L('круг','circle')}[n.t];
   const k=document.createElement('span'); k.className='val'; k.style.textAlign='left'; k.style.flex='1'; k.textContent=kind;
   propRow(box,L('фигура','shape'),k);
-  if(n.t==='text'){
+  if(isTextNote(n.t)){
     const t=document.createElement('textarea');
     const label=L('текст','text');
     t.id='noteTxt'; t.rows=3; t.value=n.txt||''; t.setAttribute('aria-label',label);
@@ -60,12 +60,13 @@ function renderNoteProps(n){
   }
   const col=document.createElement('input'); col.type='color'; col.value=n.col||'#ffd400';
   col.oninput=()=>{ n.col=drawStyle.col=col.value; drawMarks(); syncDraw(); save(); }; propRow(box,L('цвет','color'),col);
-  const key=n.t==='text'?'fs':'w', mn=n.t==='text'?8:1, mx=n.t==='text'?64:10;
+  const textNote=isTextNote(n.t);
+  const key=textNote?'fs':'w', mn=textNote?8:1, mx=textNote?64:10;
   const rr=document.createElement('div'); rr.className='row'; rr.style.flex='1';
   const sl=document.createElement('input'); sl.type='range'; sl.min=mn; sl.max=mx; sl.value=n[key];
   const sv=document.createElement('span'); sv.className='val'; sv.textContent=n[key];
   sl.oninput=()=>{ n[key]=drawStyle[key]=+sl.value; sv.textContent=sl.value; drawMarks(); syncDraw(); save(); };
-  rr.append(sl,sv); propRow(box,n.t==='text'?L('размер','size'):L('линия','line'),rr);
+  rr.append(sl,sv); propRow(box,textNote?L('размер','size'):L('линия','line'),rr);
   propRow(box,L('сторона','side'),mkSelect([['any',L('обе','both')],['top','TOP'],['bot','BOT']],n.side||'any',v=>{ n.side=v; drawMarks(); save(); }));
   const del=document.createElement('button'); del.className='mini wide'; del.textContent=L('Удалить','Delete'); del.onclick=()=>delNote(n.id);
   box.appendChild(del);

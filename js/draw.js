@@ -1,33 +1,61 @@
 /* ---------- DRAW: labels and shapes in world coords, shown on their board side (or with XRAY) ---------- */
 let notes=[], selNote=null, drawTool='sel', showDraw=true, drawStyle={col:'#ffd400',w:2,fs:16};
 const noteShown=n=>showDraw&&(xray||n.side==='any'||n.side===boardSide);
+const isTextNote=t=>t==='text'||t==='bubble';
+const noteFont='IBM Plex Sans, sans-serif';
+const noteMeasure=document.createElement('canvas').getContext('2d');
 const nid=()=>'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 function segD(p,a,b){ const vx=b.x-a.x, vy=b.y-a.y, l=vx*vx+vy*vy||1;
   const t=Math.max(0,Math.min(1,((p.x-a.x)*vx+(p.y-a.y)*vy)/l)); return Math.hypot(p.x-a.x-t*vx,p.y-a.y-t*vy); }
 function noteGeom(n){ /* screen geometry */
-  if(n.t==='text'){
+  if(isTextNote(n.t)){
+    // The anchor is in world coordinates, while glyphs and padding are in screen pixels.
     const p=screenOf(n.a), fs=n.fs||16, lines=(n.txt||'').split(/\r\n?|\n/), step=fs*1.25;
-    const w=lines.reduce((max,line)=>Math.max(max,line.length),1)*fs*.6;
-    return {p,fs,lines,step,box:{x0:p.x-3,y0:p.y-fs*.65,x1:p.x+w+3,y1:p.y+step*(lines.length-1)+fs*.65}};
+    noteMeasure.font=`600 ${fs}px ${noteFont}`;
+    const w=lines.reduce((max,line)=>Math.max(max,noteMeasure.measureText(line).width),fs);
+    const pad=n.t==='bubble'?8:3;
+    const box={x0:p.x-pad,y0:p.y-fs*.65-pad,x1:p.x+w+pad,y1:p.y+step*(lines.length-1)+fs*.65+pad};
+    return {p,fs,lines,step,box,tip:n.t==='bubble'?screenOf(n.tip):null};
   }
   if(n.t==='circle') return {c:screenOf(n.a), r:Math.abs((n.r||0)*view.z)};
   if(n.t==='rect') return {q:[{x:n.a.x,y:n.a.y},{x:n.b.x,y:n.a.y},{x:n.b.x,y:n.b.y},{x:n.a.x,y:n.b.y}].map(screenOf)};
   return {A:screenOf(n.a), B:screenOf(n.b)};
 }
 function noteHandles(n){ const g=noteGeom(n);
+  if(n.t==='bubble') return [{k:'tip',p:g.tip},{k:'a',p:g.p}];
   if(n.t==='text') return [{k:'a',p:g.p}];
   if(n.t==='circle') return [{k:'a',p:g.c},{k:'r',p:{x:g.c.x+g.r,y:g.c.y}}];
   if(n.t==='rect') return [{k:'a',p:g.q[0]},{k:'b',p:g.q[2]}];
   return [{k:'a',p:g.A},{k:'b',p:g.B}];
+}
+const insideNoteBox=(p,b)=>p.x>=b.x0&&p.x<=b.x1&&p.y>=b.y0&&p.y<=b.y1;
+function bubbleOutline(box,tip){
+  const corners=rectPoints(box);
+  if(insideNoteBox(tip,box)) return corners;
+  const edges=corners.map((a,i)=>[a,corners[(i+1)%4]]);
+  const nearest=edges.reduce((best,[a,b],i)=>{
+    const distance=segD(tip,a,b);
+    return distance<best.distance?{i,distance}:best;
+  },{i:0,distance:Infinity});
+  const [a,b]=edges[nearest.i], dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+  const half=Math.min(8,length/4)/length;
+  const t=Math.max(half,Math.min(1-half,((tip.x-a.x)*dx+(tip.y-a.y)*dy)/(length*length)));
+  corners.splice(nearest.i+1,0,lerpPoint(a,b,t-half),tip,lerpPoint(a,b,t+half));
+  return corners;
 }
 function drawNotes(){
   notes.forEach(n=>{ if(!noteShown(n)) return;
     const g=noteGeom(n), col=n.col||'#ffd400', w=n.w||2, hc=haloFor(col);
     const both=(tag,a)=>{ marks.appendChild(svg(tag,{...a,fill:'none',stroke:hc,'stroke-width':w+3,opacity:.5,'stroke-linecap':'round','stroke-linejoin':'round'}));
       marks.appendChild(svg(tag,{...a,fill:'none',stroke:col,'stroke-width':w,'stroke-linecap':'round','stroke-linejoin':'round'})); };
-    if(n.t==='text'){
+    if(isTextNote(n.t)){
+      if(g.tip){
+        const outline=bubbleOutline(g.box,g.tip);
+        marks.appendChild(svg('polygon',{points:outline.map(p=>`${p.x},${p.y}`).join(' '),
+          fill:'rgba(14,20,18,.92)',stroke:col,'stroke-width':1.5,'stroke-linejoin':'round','data-callout':''}));
+      }
       const t=svg('text',{fill:col,'font-size':g.fs,'font-weight':600,'dominant-baseline':'central',
-        'font-family':'IBM Plex Sans, sans-serif',stroke:hc,'stroke-width':Math.max(3,g.fs/5),'paint-order':'stroke','stroke-linejoin':'round'});
+        'font-family':noteFont,stroke:hc,'stroke-width':Math.max(3,g.fs/5),'paint-order':'stroke','stroke-linejoin':'round'});
       g.lines.forEach((line,i)=>{
         const row=svg('tspan',{x:g.p.x,y:g.p.y+i*g.step});
         row.textContent=line;
@@ -51,7 +79,7 @@ function hitNote(e){ /* -> {n, h?} ; handles of the selected shape first */
   if(s0&&noteShown(s0)){ const hh=noteHandles(s0).find(q=>Math.hypot(q.p.x-m.x,q.p.y-m.y)<=7); if(hh) return {n:s0,h:hh.k}; }
   let best=null, bd=7;
   notes.forEach(n=>{ if(!noteShown(n)) return; const g=noteGeom(n); let d=Infinity;
-    if(n.t==='text'){ const b=g.box; if(m.x>=b.x0&&m.x<=b.x1&&m.y>=b.y0&&m.y<=b.y1) d=0; }
+    if(isTextNote(n.t)){ if(insideNoteBox(m,g.box)) d=0; }
     else if(n.t==='circle') d=Math.abs(Math.hypot(m.x-g.c.x,m.y-g.c.y)-g.r);
     else if(n.t==='rect') d=Math.min(...[0,1,2,3].map(i=>segD(m,g.q[i],g.q[(i+1)%4])));
     else d=segD(m,g.A,g.B);
@@ -70,6 +98,8 @@ function syncDraw(){
     : ({sel:L('Клик — выбрать фигуру, тянуть — двигать, белые маркеры — менять форму. Delete — удалить выделенную.',
               'Click — pick a shape, drag — move, white handles — reshape. Delete — delete the selected one.'),
         text:L('Клик — поставить надпись; текст правится во вкладке PROP.','Click — place a label; edit its text in the PROP tab.'),
+        bubble:L('Клик — поставить указатель. Тяните его маркер, чтобы переместить острие.',
+                 'Click to place the pointer. Drag its handle to move the tip.'),
         arrow:L('Тяните от начала к острию.','Drag from the tail to the tip.'),
         rect:L('Тяните по диагонали.','Drag along the diagonal.'),
         circle:L('Тяните от центра наружу.','Drag from the centre outwards.')})[drawTool];

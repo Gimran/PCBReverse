@@ -62,6 +62,7 @@ const I18N={
   'надписи, стрелки, прямоугольники, круги поверх платы':'labels, arrows, rectangles, circles over the board',
   'выбор: клик — выбрать, тянуть — двигать, маркеры — менять форму':'select: click — pick, drag — move, handles — reshape',
   'надпись: клик — поставить, текст — во вкладке PROP':'label: click — place, text — in the PROP tab',
+  'выноска: клик — поставить указатель':'callout: click to place the pointer',
   'стрелка: тянуть от начала к острию':'arrow: drag from tail to tip','прямоугольник: тянуть по диагонали':'rectangle: drag along the diagonal',
   'круг: тянуть от центра':'circle: drag from the centre','цвет':'color','линия':'line','текст':'text',
   'цвет новых фигур и выбранной':'color of new shapes and the selected one','рисунки':'drawings',

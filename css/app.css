@@ -103,8 +103,8 @@ html[lang="en"] [data-only="ru"],html[lang="ru"] [data-only="en"]{display:none!i
 
 .modes{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 .modes.two{grid-template-columns:repeat(2,1fr)}
-.modes.five{grid-template-columns:repeat(5,1fr)}
-.modes.five .mini{font-size:14px;padding:3px 0}
+.modes.six{grid-template-columns:repeat(6,1fr)}
+.modes.six .mini{font-size:14px;padding:3px 0}
 .conn{display:flex;flex-wrap:wrap;gap:4px}
 .conn button{padding:2px 6px;font-size:11px}
 .modes.three{grid-template-columns:repeat(3,1fr)}
